@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#14532d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>MAKGOLD — Учет долгов</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #fbf8ef; color: #1f2937; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding-bottom: 40px; }
+    .ribbon { height: 5px; background: linear-gradient(90deg, #16a34a 33.3%, #fff 33.3%, #fff 66.6%, #dc2626 66.6%); }
+    .hidden { display: none !important; }
+    .container { max-width: 500px; margin: 0 auto; padding: 16px; }
+    .card { background: #fff; border-radius: 20px; padding: 18px; box-shadow: 0 4px 18px rgba(20,83,45,0.08); border: 1px solid #dcfce7; margin-bottom: 14px; }
+    .logo { width: 54px; height: 54px; border-radius: 16px; background: #14532d; color: #f4c430; font-family: Georgia, serif; font-weight: bold; font-size: 22px; display: flex; align-items: center; justify-content: center; margin: 0 auto 10px; }
+    .center { text-align: center; margin-bottom: 20px; }
+    .center h1 { color: #14532d; font-size: 24px; font-weight: 800; font-family: Georgia, serif; }
+    .center p { color: #6b7280; font-size: 13px; margin-top: 4px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #4b5563; margin-bottom: 5px; }
+    input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #d1d5db; font-size: 15px; background: #fff; margin-bottom: 10px; outline: none; }
+    input:focus { border-color: #14532d; }
+    .btn { width: 100%; padding: 14px; border-radius: 12px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; }
+    .btn-green { background: #14532d; color: #fff; }
+    .btn-gold { background: #f4c430; color: #0c361d; }
+    .header { background: linear-gradient(135deg, #0c361d, #14532d); color: #fff; border-radius: 20px; padding: 16px 18px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .badge { background: #f4c430; color: #0c361d; font-weight: 800; font-size: 11px; padding: 3px 8px; border-radius: 6px; }
+    .btn-out { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat { background: #fff; padding: 14px; border-radius: 16px; border: 1px solid #dcfce7; }
+    .stat-t { font-size: 12px; color: #6b7280; }
+    .stat-v1 { font-size: 18px; font-weight: 800; color: #14532d; margin-top: 4px; }
+    .stat-v2 { font-size: 18px; font-weight: 800; color: #d97706; margin-top: 4px; }
+    .debt-item { background: #fff; border-radius: 16px; padding: 15px; border: 1px solid #e5e7eb; margin-bottom: 10px; }
+    .debt-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .debt-name { font-size: 16px; font-weight: 700; color: #111827; }
+    .debt-phone { display: inline-block; font-size: 13px; color: #15803d; margin-top: 2px; text-decoration: none; }
+    .debt-note { font-size: 13px; color: #4b5563; margin-top: 6px; background: #f9fafb; padding: 6px 10px; border-radius: 8px; }
+    .debt-date { font-size: 11px; color: #b45309; margin-top: 6px; font-weight: 600; }
+    .debt-sum { font-size: 16px; font-weight: 800; color: #dc2626; white-space: nowrap; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #f3f4f6; }
+    .btn-pay { background: #fef3c7; color: #92400e; padding: 10px; border-radius: 10px; border: none; font-size: 12px; font-weight: 700; }
+    .btn-del { background: #dcfce7; color: #166534; padding: 10px; border-radius: 10px; border: none; font-size: 12px; font-weight: 700; }
+    .err { color: #dc2626; font-size: 12px; text-align: center; margin-top: 10px; }
+    .empty { text-align: center; color: #9ca3af; font-size: 14px; padding: 30px; background: #fff; border-radius: 16px; }
+  </style>
+</head>
+<body>
+  <div class="ribbon"></div>
+
+  <div id="login-screen" class="container" style="padding-top:40px;">
+    <div class="card">
+      <div class="center">
+        <div class="logo">MG</div>
+        <h1>MAKGOLD</h1>
+        <p>Учет долгов • Самарканд</p>
+      </div>
+      <form id="login-form">
+        <label>Email сотрудника</label>
+        <input type="email" id="login-email" required placeholder="admin@makgold.uz" />
+        <label>Пароль</label>
+        <input type="password" id="login-password" required placeholder="••••••••" />
+        <button type="submit" class="btn btn-green">Войти в систему</button>
+        <p id="login-error" class="err hidden"></p>
+      </form>
+    </div>
+  </div>
+
+  <div id="app-screen" class="container hidden">
+    <header class="header">
+      <div>
+        <div><span class="badge">MAKGOLD</span> <span style="font-size:12px;color:#bbf7d0;margin-left:5px;">Самарканд</span></div>
+        <h2 style="font-size:18px;font-weight:700;margin-top:5px;">Контроль дебиторки</h2>
+      </div>
+      <button id="logout-btn" class="btn-out">Выйти</button>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-t">Общий долг</div><div id="total-debt" class="stat-v1">0 сум</div></div>
+      <div class="stat"><div class="stat-t">Должников</div><div id="total-count" class="stat-v2">0</div></div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:15px;font-weight:700;color:#14532d;margin-bottom:10px;">+ Новый долг</h3>
+      <form id="debt-form">
+        <input type="text" id="client-name" required placeholder="Клиент / Магазин *" />
+        <input type="tel" id="client-phone" placeholder="Телефон (+998...)" />
+        <input type="number" id="debt-amount" required min="1" placeholder="Сумма долга (сум) *" />
+        <input type="date" id="due-date" />
+        <input type="text" id="debt-note" placeholder="Комментарий (напр. 10 коробок спагетти)" />
+        <button type="submit" id="save-btn" class="btn btn-gold">Сохранить долг в облако</button>
+      </form>
+    </div>
+
+    <input type="text" id="search-input" placeholder="Поиск по имени, телефону или заметке..." />
+    <div id="debts-list"><div class="empty">Загрузка данных...</div></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://gstatic.com";
+    import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, query, orderBy } from "https://gstatic.com";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDkkYCh1tr1WEhu4ZxGZM7oBuzn00nLbvc",
+      authDomain: "https://firebaseapp.com",
+      projectId: "makgold-2",
+      storageBucket: "makgold-2.firebasestorage.app",
+      messagingSenderId: "566194731210",
+      appId: "1:566194731210:web:538906999ebbc0a6985c33",
+      measurementId: "G-RDJX2XEYQM"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const loginScreen = document.getElementById("login-screen");
+    const appScreen = document.getElementById("app-screen");
+    const loginError = document.getElementById("login-error");
+    const debtsListEl = document.getElementById("debts-list");
+    const searchInput = document.getElementById("search-input");
+    let allDebts = [], unsub = null;
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      loginError.classList.add("hidden");
+      try {
+        await signInWithEmailAndPassword(auth, document.getElementById("login-email").value.trim(), document.getElementById("login-password").value);
+      } catch (err) {
+        loginError.textContent = "Ошибка входа: " + err.message;
+        loginError.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        loginScreen.classList.add("hidden");
+        appScreen.classList.remove("hidden");
+        const q = query(collection(db, "makgold_debts"), orderBy("createdAt", "desc"));
+        unsub = onSnapshot(q, (snap) => {
+          allDebts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          render();
+        }, (err) => {
+          debtsListEl.innerHTML = `<div class="err card">Ошибка базы: ${err.message}</div>`;
+        });
+      } else {
+        loginScreen.classList.remove("hidden");
+        appScreen.classList.add("hidden");
+        if (unsub) unsub();
+      }
+    });
+
+    document.getElementById("debt-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("save-btn");
+      btn.disabled = true; btn.textContent = "Сохранение...";
+      try {
+        await addDoc(collection(db, "makgold_debts"), {
+          client: document.getElementById("client-name").value.trim(),
+          phone: document.getElementById("client-phone").value.trim(),
+          amount: Number(document.getElementById("debt-amount").value),
+          dueDate: document.getElementById("due-date").value,
+          note: document.getElementById("debt-note").value.trim(),
+          createdAt: Date.now()
+        });
+        e.target.reset();
+      } catch (err) { alert("Ошибка: " + err.message); }
+      btn.disabled = false; btn.textContent = "Сохранить долг в облако";
+    });
+
+    function render() {
+      const t = searchInput.value.toLowerCase().trim();
