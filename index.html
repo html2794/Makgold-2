@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#14532d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="MAKGOLD POS" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <title>MAKGOLD Pasta — Samarqand Mobile POS</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --mg-green: #14532d;
+      --mg-green-dark: #0c361d;
+      --mg-gold: #f4c430;
+      --mg-cream: #fbf8ef;
+    }
+    html, body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--mg-cream);
+      color: #1f2937;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+    .font-brand {
+      font-family: Georgia, "Times New Roman", serif;
+      letter-spacing: 0.04em;
+    }
+    .italian-ribbon {
+      height: 4px;
+      background: linear-gradient(90deg, #16a34a 0%, #16a34a 33.33%, #ffffff 33.33%, #ffffff 66.66%, #dc2626 66.66%, #dc2626 100%);
+    }
+    .bg-mg-green { background-color: var(--mg-green); }
+    .bg-mg-green-dark { background-color: var(--mg-green-dark); }
+    .text-mg-green { color: var(--mg-green); }
+    .bg-mg-gold { background-color: var(--mg-gold); }
+    .text-mg-gold { color: var(--mg-gold); }
+    .shadow-soft { box-shadow: 0 8px 24px -8px rgba(20, 83, 45, 0.16); }
+    .shadow-card { box-shadow: 0 2px 10px -2px rgba(20, 83, 45, 0.08); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; }
+      #print-area { display: block !important; }
+    }
+    #print-area { display: none; }
+    .hero-banner {
+      background:
+        radial-gradient(circle at 85% 20%, rgba(244, 196, 48, 0.28), transparent 48%),
+        radial-gradient(circle at 15% 80%, rgba(22, 163, 74, 0.35), transparent 50%),
+        linear-gradient(135deg, #0c361d 0%, #14532d 55%, #166534 100%);
+    }
+    .toast-enter { animation: toastIn 0.22s ease-out forwards; }
+    @keyframes toastIn {
+      from { transform: translate(-50%, 14px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .active-nav {
+      background-color: rgba(244, 196, 48, 0.18);
+      color: #fde047;
+      border-left: 3px solid #f4c430;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- Mobile Drawer Overlay -->
+  <div id="drawer-overlay" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden"></div>
+
+  <!-- Sidebar / Drawer -->
+  <aside id="sidebar" class="no-print fixed lg:static inset-y-0 left-0 z-50 w-72 bg-mg-green text-white transform -translate-x-full lg:translate-x-0 transition-transform duration-200 flex flex-col shadow-xl lg:shadow-none shrink-0">
+    <div class="italian-ribbon"></div>
+    <div class="p-5 border-b border-white/15">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-full bg-mg-gold flex items-center justify-center shadow-md shrink-0 border-2 border-white">
+            <span class="font-brand font-bold text-mg-green text-xs">MG</span>
+          </div>
+          <div>
+            <div class="font-brand font-bold text-lg tracking-wider text-mg-gold leading-tight">MAKGOLD</div>
+            <div id="sb-subtitle" class="text-xs text-emerald-100/90 italic font-medium">Pasta • Самарканд</div>
+          </div>
+        </div>
+        <button id="close-drawer-btn" class="lg:hidden p-1.5 rounded-lg hover:bg-white/10" aria-label="Close">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="mt-4 flex items-center gap-2.5 bg-black/20 rounded-xl px-3 py-2">
+        <div class="w-8 h-8 rounded-full bg-emerald-700 flex items-center justify-center text-xs font-bold text-mg-gold">A</div>
+        <div class="min-w-0 flex-1">
+          <div class="text-sm font-semibold truncate">Admin</div>
+          <div id="sb-sync-status" class="text-[11px] text-emerald-200/80 truncate">Firebase: makgold-2</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 overflow-y-auto py-3 px-2 space-y-1 no-scrollbar">
+      <button data-nav="home" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-50 hover:bg-white/10 transition">
+        <i data-lucide="home" class="w-4 h-4 shrink-0"></i><span data-i18n="nav_home">Главная</span>
+      </button>
+      <button data-nav="new-sale" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-50 hover:bg-white/10 transition">
+        <i data-lucide="plus-circle" class="w-4 h-4 shrink-0 text-mg-gold"></i><span data-i18n="nav_new_sale">Новая продажа</span>
+      </button>
+      <button data-nav="sales" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-50 hover:bg-white/10 transition">
+        <i data-lucide="shopping-cart" class="w-4 h-4 shrink-0"></i><span data-i18n="nav_sales">Продажи</span>
+      </button>
+      <button data-nav="debtors" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-50 hover:bg-white/10 transition">
+        <i data-lucide="users" class="w-4 h-4 shrink-0"></i><span data-i18n="nav_debtors">Должники</span>
+        <span id="nav-debtors-badge" class="ml-auto text-[11px] font-bold bg-red-500 text-white px-2 py-0.5 rounded-full">0</span>
+      </button>
+      <button data-nav="clients" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-50 hover:bg-white/10 transition">
+        <i data-lucide="store" class="w-4 h-4 shrink-0"></i><span data-i18n="nav_clients">База клиентов</span>
+      </button>
+      <button data-nav="products" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-50 hover:bg-white/10 transition">
+        <i data-lucide="package" class="w-4 h-4 shrink-0"></i><span data-i18n="nav_products">Товары и склад</span>
+      </button>
+      <button data-nav="cashbook" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-50 hover:bg-white/10 transition">
+        <i data-lucide="wallet" class="w-4 h-4 shrink-0"></i><span data-i18n="nav_cashbook">Приход и расход</span>
+      </button>
+      <button data-nav="reports" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-50 hover:bg-white/10 transition">
+        <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i><span data-i18n="nav_reports">Отчёты</span>
+      </button>
+      <button data-nav="settings" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-emerald-50 hover:bg-white/10 transition">
+        <i data-lucide="settings" class="w-4 h-4 shrink-0"></i><span data-i18n="nav_settings">Настройки</span>
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-white/15 text-[11px] text-emerald-200/80 flex items-center justify-between">
+      <span>MAKGOLD POS</span>
+      <span id="sidebar-rate" class="text-mg-gold font-semibold">1$ = 12 850</span>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0 min-h-screen relative">
+    <!-- Top Header -->
+    <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-amber-200/70 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <button id="open-drawer-btn" class="lg:hidden p-2 rounded-xl bg-emerald-50 text-mg-green hover:bg-emerald-100 shrink-0" aria-label="Menu">
+          <i data-lucide="menu" class="w-5 h-5"></i>
+        </button>
+        <div class="min-w-0">
+          <h1 id="header-title" class="text-base sm:text-lg font-bold text-mg-green truncate">Mobile POS</h1>
+          <p id="header-sub" class="text-[11px] text-gray-500 truncate">MAKGOLD Pasta • Самарканд</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- RU / UZ / EN -->
+        <div class="inline-flex bg-amber-50 border border-amber-200 rounded-xl p-0.5">
+          <button data-lang="ru" class="lang-btn px-2 py-1 rounded-lg text-[11px] font-bold transition">RU</button>
+          <button data-lang="uz" class="lang-btn px-2 py-1 rounded-lg text-[11px] font-bold transition">UZ</button>
+          <button data-lang="en" class="lang-btn px-2 py-1 rounded-lg text-[11px] font-bold transition">EN</button>
+        </div>
+        <button id="offline-toggle-btn" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold border transition bg-emerald-50 border-emerald-200 text-emerald-800">
+          <span id="offline-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="offline-label" class="hidden sm:inline">Online</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="app-content" class="flex-1 p-4 pb-24 max-w-5xl w-full mx-auto"></main>
+
+    <!-- Bottom Sync Bar -->
+    <footer class="no-print fixed bottom-0 left-0 right-0 lg:left-72 z-20 bg-white/95 backdrop-blur border-t border-amber-200/80 px-3 py-2.5">
+      <div class="max-w-5xl mx-auto flex items-center gap-2.5">
+        <button id="pending-queue-btn" class="flex-1 sm:flex-none sm:w-44 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition">
+          <i data-lucide="clock" class="w-4 h-4"></i>
+          <span><span id="pending-count">0</span> <span data-i18n="pending_lbl">в ожидании</span></span>
+        </button>
+        <button id="sync-btn" class="flex-1 sm:flex-none sm:w-44 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm transition">
+          <i id="sync-icon" data-lucide="cloud-upload" class="w-4 h-4"></i>
+          <span data-i18n="sync_lbl">Синхр.</span>
+        </button>
+        <button id="quick-add-sale-bar" class="hidden sm:inline-flex ml-auto bg-mg-green hover:bg-mg-green-dark text-mg-gold font-bold py-2.5 px-5 rounded-xl text-sm items-center gap-2 shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span data-i18n="add_sale_btn">Добавить продажу</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal-root" class="no-print fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modal-backdrop" class="fixed inset-0 bg-black/50"></div>
+    <div id="modal-box" class="relative z-10 bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"></div>
+  </div>
+
+  <div id="print-area" class="p-6 max-w-sm mx-auto text-sm font-mono"></div>
+  <div id="toast-root" class="no-print fixed bottom-20 left-1/2 -translate-x-1/2 z-[60] pointer-events-none flex flex-col gap-2 items-center w-full max-w-sm px-4"></div>
+
+<script>
+// === FIREBASE CONFIG & FIRESTORE INIT ===
+const firebaseConfig = {
+  apiKey: "AIzaSyDkkYCh1tr1WEhu4ZxGZM7oBuzn00nLbvc",
+  authDomain: "makgold-2.firebaseapp.com",
+  databaseURL: "https://makgold-2-default-rtdb.firebaseio.com",
+  projectId: "makgold-2",
+  storageBucket: "makgold-2.firebasestorage.app",
+  messagingSenderId: "566194731210",
+  appId: "1:566194731210:web:b73bd6dc73c20a10985c33",
+  measurementId: "G-HES3TRP40M"
+};
+
+let db = null;
+let fbConnected = false;
+const FB_COLLECTION = "makgold_store";
+const FB_DOC_ID = "samarqand_main";
+
+function initFirebase() {
+  try {
+    if (typeof firebase !== "undefined" && firebase.initializeApp) {
+      if (!firebase.apps || firebase.apps.length === 0) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      db = firebase.firestore();
+      fbConnected = true;
+    }
+  } catch (err) {
+    console.warn("Firebase init error:", err);
+    db = null;
+    fbConnected = false;
+  }
+}
+
+// === INLINE SVG PASTA BADGES (Zero base64 images) ===
+function pastaIconSvg(kind, sizeClass = "w-12 h-12") {
+  if (kind === "spiral") {
+    return `<div class="${sizeClass} rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0">
+      <svg viewBox="0 0 40 40" class="w-8 h-8" fill="none">
+        <path d="M12 10c6-2 10 4 16 2M10 17c7-2 11 4 19 2M10 24c7-2 11 4 19 2M12 31c6-2 10 4 16 2" stroke="#d97706" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M15 8l10 24" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+      </svg>
+    </div>`;
+  }
+  if (kind === "spag") {
+    return `<div class="${sizeClass} rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0">
+      <svg viewBox="0 0 40 40" class="w-8 h-8" fill="none">
+        <path d="M10 31L26 9M14 32L30 10M18 33L33 13" stroke="#d97706" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M15 19c4 2 8 4 12 4" stroke="#14532d" stroke-width="2.8" stroke-linecap="round"/>
+      </svg>
+    </div>`;
+  }
+  return `<div class="${sizeClass} rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center shrink-0">
+    <svg viewBox="0 0 40 40" class="w-8 h-8" fill="none">
+      <rect x="8" y="13" width="24" height="8" rx="3" transform="rotate(-24 20 17)" fill="#f59e0b" stroke="#b45309" stroke-width="1.6"/>
+      <rect x="10" y="21" width="22" height="7" rx="3" transform="rotate(14 21 24)" fill="#fbbf24" stroke="#b45309" stroke-width="1.6"/>
+    </svg>
+  </div>`;
+}
+
+// === I18N (RU / UZ / EN) ===
+const I18N = {
+  ru: {
+    brand_sub: "Pasta • Самарканд",
+    hero_desc: "Учёт продаж, должников, склада и кассы с облаком Firebase Firestore",
+    nav_home: "Главная",
+    nav_new_sale: "Новая продажа",
+    nav_sales: "Продажи",
+    nav_debtors: "Должники",
+    nav_clients: "База клиентов",
+    nav_products: "Товары и склад",
+    nav_cashbook: "Приход и расход",
+    nav_reports: "Отчёты",
+    nav_settings: "Настройки",
+    pending_lbl: "в ожидании",
+    sync_lbl: "Синхр.",
+    add_sale_btn: "Добавить продажу",
+    debtors_lbl: "Должники",
+    today_sales_lbl: "Продажи сегодня",
+    stock_total_lbl: "На складе всего",
+    quick_products: "Товары",
+    quick_clients: "Клиенты",
+    quick_cashbook: "Касса",
+    quick_reports: "Отчёты",
+    search_debtors: "Поиск клиента или района...",
+    tab_all: "Все",
+    tab_overdue: "Просроченные",
+    tab_paid: "Оплачено",
+    tab_debt: "В долг",
+    no_debtors: "Должников пока нет — всё чисто!",
+    total_debt_lbl: "Общий долг",
+    due_lbl: "Срок оплаты",
+    overdue_days: "дн. просрочено",
+    back: "Назад",
+    balance_state: "Состояние баланса",
+    balance_details: "История операций",
+    new_sale: "Новая продажа",
+    add_income: "Добавить приход",
+    add_expense: "Добавить расход",
+    no_ops: "Операций пока нет",
+    client_lbl: "Клиент",
+    not_selected: "Не выбран (нажмите)",
+    warehouse_lbl: "Склад",
+    scan_btn: "Скан",
+    pick_product_btn: "Выбрать товар",
+    cart_lbl: "Корзина",
+    clear_lbl: "Очистить",
+    cart_empty: "Сначала добавьте товары на складе или нажмите «Выбрать товар»",
+    discount_add: "Общая скидка / наценка",
+    checkout_btn: "Оплата",
+    no_sales: "Продаж пока нет",
+    add_product: "Новый товар",
+    in_stock_cb: "В наличии",
+    no_products: "Товаров пока нет. Добавьте ваш первый вид макарон!",
+    add_client: "Добавить клиента",
+    no_clients: "Клиентов пока нет. Добавьте первый магазин!",
+    total_in: "Всего приход",
+    total_out: "Всего расход",
+    cash_balance: "Остаток в кассе",
+    cash_ops: "Кассовые операции",
+    rep_total_sales: "Общие продажи",
+    rep_paid: "Оплачено",
+    rep_debt: "Продано в долг",
+    rep_daily_chart: "Динамика продаж по дням (UZS)",
+    rep_top_chart: "Топ видов макарон",
+    settings_branch: "Филиал и курс валют",
+    branch_name: "Название филиала",
+    usd_rate: "Курс USD (UZS)",
+    save: "Сохранить",
+    cancel: "Отмена",
+    close: "Закрыть",
+    copy: "Копировать",
+    print: "Печать",
+    confirm: "Подтвердить",
+    fb_title: "Облачная база Firebase Firestore",
+    fb_desc: "Конфигурация проекта makgold-2 уже встроена. Используйте кнопки ниже для синхронизации между устройствами.",
+    fb_push: "Сохранить в облако",
+    fb_pull: "Загрузить из облака",
+    fb_connected: "Подключено",
+    fb_local: "Локальная база",
+    reset_title: "Сбросить все данные?",
+    reset_desc: "Удаляет все локальные товары, клиентов, продажи и операции (начинает с нуля).",
+    reset_btn: "Сбросить",
+    saved_toast: "Сохранено!",
+    synced_toast: "Синхронизировано с Firebase!",
+    fb_empty: "В облаке пока нет сохранённых данных",
+    offline_on: "Офлайн-режим: продажи идут в очередь",
+    online_on: "Онлайн-режим активен",
+    sale_saved: "Продажа успешно сохранена!",
+    paid_full: "Оплачено полностью",
+    no_debt_only: "Завершить без оплаты (в долг)",
+    remaining_debt: "Остаток (в долг)",
+    kassa: "Касса",
+    paid_amount: "Получено (UZS)",
+    note_ph: "Комментарий...",
+    pcs: "шт",
+    blk: "бл",
+    qty_label: "Кол-во",
+    extra_blk: "Блоков",
+    price_1: "Цена за 1",
+    currency: "Валюта",
+    add_to_cart: "В корзину",
+    kind_penne: "Перо",
+    kind_spiral: "Спираль",
+    kind_spag: "Спагетти"
+  },
+  uz: {
+    brand_sub: "Pasta • Samarqand",
+    hero_desc: "Sotuv, qarzdorlar, ombor va kassa nazorati — Firebase Firestore buluti bilan",
+    nav_home: "Asosiy panel",
+    nav_new_sale: "Yangi sotuv",
+    nav_sales: "Sotuvlar",
+    nav_debtors: "Qarzdorlar",
+    nav_clients: "Mijozlar bazasi",
+    nav_products: "Tovarlar va ombor",
+    nav_cashbook: "Kirim va chiqimlar",
+    nav_reports: "Hisobotlar",
+    nav_settings: "Sozlamalar",
+    pending_lbl: "kutishda",
+    sync_lbl: "Sinx.",
+    add_sale_btn: "Sotuv qo'shish",
+    debtors_lbl: "Qarzdorlar",
+    today_sales_lbl: "Bugungi sotuv",
+    stock_total_lbl: "Omborda jami",
+    quick_products: "Tovarlar",
+    quick_clients: "Mijozlar",
+    quick_cashbook: "Kassa",
+    quick_reports: "Hisobotlar",
+    search_debtors: "Mijoz yoki hududni qidirish...",
+    tab_all: "Barchasi",
+    tab_overdue: "Muddati o'tgan",
+    tab_paid: "To'langan",
+    tab_debt: "Qarzga",
+    no_debtors: "Qarzdorlar yo'q!",
+    total_debt_lbl: "Jami qarz",
+    due_lbl: "To'lov muddati",
+    overdue_days: "kun kechikdi",
+    back: "Orqaga",
+    balance_state: "Balans holati",
+    balance_details: "Balans tafsilotlari",
+    new_sale: "Yangi sotuv",
+    add_income: "Kirim qo'shish",
+    add_expense: "Chiqim qo'shish",
+    no_ops: "Hozircha operatsiyalar yo'q",
+    client_lbl: "Mijoz",
+    not_selected: "Tanlanmagan (bosing)",
+    warehouse_lbl: "Ombor",
+    scan_btn: "Skan",
+    pick_product_btn: "Tovar tanlash",
+    cart_lbl: "Savat",
+    clear_lbl: "Tozalash",
+    cart_empty: "Avval omborga tovar qo'shing yoki «Tovar tanlash» ni bosing",
+    discount_add: "Umumiy chegirma / ustama",
+    checkout_btn: "To'lov qilish",
+    no_sales: "Hozircha sotuvlar yo'q",
+    add_product: "Yangi tovar",
+    in_stock_cb: "Mavjud",
+    no_products: "Tovarlar yo'q. Birinchi makaron turini qo'shing!",
+    add_client: "Mijoz qo'shish",
+    no_clients: "Mijozlar yo'q. Birinchi do'konni qo'shing!",
+    total_in: "Jami kirim",
+    total_out: "Jami chiqim",
+    cash_balance: "Kassa qoldig'i",
+    cash_ops: "Kassa operatsiyalari",
+    rep_total_sales: "Umumiy savdo",
+    rep_paid: "To'langan",
+    rep_debt: "Qarzga sotilgan",
+    rep_daily_chart: "Kunlik sotuv (UZS)",
+    rep_top_chart: "Top makaron turlari",
+    settings_branch: "Filial va valyuta kursi",
+    branch_name: "Filial nomi",
+    usd_rate: "USD kursi (UZS)",
+    save: "Saqlash",
+    cancel: "Bekor qilish",
+    close: "Yopish",
+    copy: "Nusxalash",
+    print: "Chop etish",
+    confirm: "Tasdiqlash",
+    fb_title: "Firebase Firestore bulut bazasi",
+    fb_desc: "makgold-2 loyihasi sozlamalari tayyor ulangan. Qurilmalar o'rtasida sinxronlash uchun quyidagi tugmalardan foydalaning.",
+    fb_push: "Bulutga saqlash",
+    fb_pull: "Bulutdan yuklash",
+    fb_connected: "Ulangan",
+    fb_local: "Lokal baza",
+    reset_title: "Hammasini tozalash?",
+    reset_desc: "Barcha lokal tovar, mijoz, sotuv va operatsiyalar o'chiriladi.",
+    reset_btn: "Tozalash",
+    saved_toast: "Saqlandi!",
+    synced_toast: "Firebase bilan sinxronlandi!",
+    fb_empty: "Bulutda hozircha ma'lumot yo'q",
+    offline_on: "Oflayn rejim: sotuvlar navbatga tushadi",
+    online_on: "Onlayn rejim faol",
+    sale_saved: "Sotuv muvaffaqiyatli saqlandi!",
+    paid_full: "To'liq to'landi",
+    no_debt_only: "To'lovsiz yakunlash (qarzga)",
+    remaining_debt: "Qoldiq (qarzga)",
+    kassa: "Kassa",
+    paid_amount: "Olingan summa (UZS)",
+    note_ph: "Izoh...",
+    pcs: "dn",
+    blk: "bl",
+    qty_label: "Miqdor",
+    extra_blk: "Blok",
+    price_1: "Narx (1)",
+    currency: "Valyuta",
+    add_to_cart: "Savatga",
+    kind_penne: "Pero",
+    kind_spiral: "Spiral",
+    kind_spag: "Spagetti"
+  },
+  en: {
+    brand_sub: "Pasta • Samarkand",
+    hero_desc: "Sales, debtors, warehouse & cashbook synced with Firebase Firestore",
+    nav_home: "Dashboard",
+    nav_new_sale: "New Sale",
+    nav_sales: "Sales",
+    nav_debtors: "Debtors",
+    nav_clients: "Clients",
+    nav_products: "Products & Stock",
+    nav_cashbook: "Cashbook",
+    nav_reports: "Reports",
+    nav_settings: "Settings",
+    pending_lbl: "pending",
+    sync_lbl: "Sync",
+    add_sale_btn: "Add Sale",
+    debtors_lbl: "Debtors",
+    today_sales_lbl: "Today's sales",
+    stock_total_lbl: "Total stock",
+    quick_products: "Products",
+    quick_clients: "Clients",
+    quick_cashbook: "Cashbook",
+    quick_reports: "Reports",
+    search_debtors: "Search client or area...",
+    tab_all: "All",
+    tab_overdue: "Overdue",
+    tab_paid: "Paid",
+    tab_debt: "On debt",
+    no_debtors: "No debtors yet!",
+    total_debt_lbl: "Total debt",
+    due_lbl: "Due date",
+    overdue_days: "days overdue",
+    back: "Back",
+    balance_state: "Balance status",
+    balance_details: "Transaction history",
+    new_sale: "New Sale",
+    add_income: "Add Income",
+    add_expense: "Add Expense",
+    no_ops: "No transactions yet",
+    client_lbl: "Client",
+    not_selected: "Not selected (tap)",
+    warehouse_lbl: "Warehouse",
+    scan_btn: "Scan",
+    pick_product_btn: "Select product",
+    cart_lbl: "Cart",
+    clear_lbl: "Clear",
+    cart_empty: "Add products to stock first or tap «Select product»",
+    discount_add: "Order discount / markup",
+    checkout_btn: "Checkout",
+    no_sales: "No sales yet",
+    add_product: "New Product",
+    in_stock_cb: "In stock",
+    no_products: "No products yet. Add your first pasta SKU!",
+    add_client: "Add Client",
+    no_clients: "No clients yet. Add your first shop!",
+    total_in: "Total income",
+    total_out: "Total expense",
+    cash_balance: "Cash balance",
+    cash_ops: "Cashbook entries",
+    rep_total_sales: "Total sales",
+    rep_paid: "Paid",
+    rep_debt: "Sold on debt",
+    rep_daily_chart: "Daily sales (UZS)",
+    rep_top_chart: "Top pasta SKUs",
+    settings_branch: "Branch & exchange rate",
+    branch_name: "Branch name",
+    usd_rate: "USD rate (UZS)",
+    save: "Save",
+    cancel: "Cancel",
+    close: "Close",
+    copy: "Copy",
+    print: "Print",
+    confirm: "Confirm",
+    fb_title: "Firebase Firestore Cloud",
+    fb_desc: "Connected to project makgold-2. Use the buttons below to sync across devices.",
+    fb_push: "Push to Cloud",
+    fb_pull: "Pull from Cloud",
+    fb_connected: "Connected",
+    fb_local: "Local storage",
+    reset_title: "Reset all data?",
+    reset_desc: "Deletes all local products, clients, sales and cashbook entries.",
+    reset_btn: "Reset",
+    saved_toast: "Saved!",
+    synced_toast: "Synced with Firebase!",
+    fb_empty: "No saved data in the cloud yet",
+    offline_on: "Offline mode: sales will queue",
+    online_on: "Online mode active",
+    sale_saved: "Sale saved successfully!",
+    paid_full: "Paid in full",
+    no_debt_only: "Complete without payment (debt)",
+    remaining_debt: "Remaining debt",
+    kassa: "Cashbox",
+    paid_amount: "Received (UZS)",
+    note_ph: "Note...",
+    pcs: "pcs",
+    blk: "blk",
+    qty_label: "Qty",
+    extra_blk: "Blocks",
+    price_1: "Price per 1",
+    currency: "Currency",
+    add_to_cart: "Add to cart",
+    kind_penne: "Penne",
+    kind_spiral: "Fusilli",
+    kind_spag: "Spaghetti"
+  }
+};
+
+const STORAGE_KEY = "makgold_pos_fb_v1";
+
+function getTodayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function getEmptyState() {
+  return {
+    lang: "ru",
+    settings: {
+      branchName: "Самарканд",
+      warehouseName: "Samarqand Asosiy Ombor",
+      usdRate: 12850,
+      offlineMode: false
+    },
+    pendingQueue: 0,
+    nextSaleNum: 1,
+    products: [],
+    clients: [],
+    sales: [],
+    transactions: []
+  };
+}
+
+let state = loadState();
+let currentView = "home";
+let selectedClientId = null;
+
+let cart = { clientId: null, items: [], discountValue: 0, discountType: "-UZS" };
+let debtorFilter = { search: "", tab: "all" };
+let productFilter = { search: "", inStockOnly: false, category: "ALL" };
+let clientFilter = { search: "", territory: "ALL" };
+let salesFilter = { search: "", status: "all" };
+let salesChartInstance = null;
+let topProductsChartInstance = null;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && Array.isArray(p.products)) return p;
+    }
+  } catch (e) {}
+  return getEmptyState();
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function t(k) { return (I18N[state.lang] && I18N[state.lang][k]) || I18N.ru[k] || k; }
+function fmtNum(n) { return Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+function fmtUzs(n) { return `${fmtNum(n)} UZS`; }
+function fmtUsd(n) {
+  const num = Number(n) || 0;
+  return `${(Number.isInteger(num) ? num.toString() : num.toFixed(2)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")} USD`;
+}
+function esc(s) { return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
+function calcOverdueDays(dueDate) {
+  if (!dueDate) return 0;
+  const diff = Math.floor((new Date(getTodayStr() + "T00:00:00") - new Date(dueDate + "T00:00:00")) / 86400000);
+  return diff > 0 ? diff : 0;
+}
+
+function showToast(msg, type = "success") {
+  const root = document.getElementById("toast-root");
+  const colors = {
+    success: "bg-mg-green text-white border-mg-gold/60",
+    warn: "bg-amber-600 text-white border-amber-300",
+    error: "bg-red-600 text-white border-red-300",
+    info: "bg-slate-800 text-white border-slate-600"
+  };
+  const el = document.createElement("div");
+  el.className = `toast-enter px-4 py-2.5 rounded-xl text-sm font-medium border shadow-lg text-center ${colors[type] || colors.info}`;
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity 0.25s"; setTimeout(() => el.remove(), 250); }, 2500);
+}
+
+function openModal(html) {
+  document.getElementById("modal-box").innerHTML = html;
+  const root = document.getElementById("modal-root");
+  root.classList.remove("hidden"); root.classList.add("flex");
+  if (window.lucide) lucide.createIcons();
+}
+function closeModal() {
+  const root = document.getElementById("modal-root");
+  root.classList.add("hidden"); root.classList.remove("flex");
+  document.getElementById("modal-box").innerHTML = "";
+}
+function toggleDrawer(open) {
+  document.getElementById("sidebar").classList.toggle("-translate-x-full", !open);
+  document.getElementById("drawer-overlay").classList.toggle("hidden", !open);
+}
+
+// === FIRESTORE SYNC ===
+let fbTestStatus = "";
+
+async function fbTestSave() {
+  if (!db) {
+    fbTestStatus = "❌ Firebase SDK не загружен (нет сети или блокировка).";
+    renderCurrentView();
+    return false;
+  }
+  fbTestStatus = "⏳ Проверка записи и чтения...";
+  renderCurrentView();
+  try {
+    const now = new Date().toISOString();
+    await db.collection(FB_COLLECTION).doc("connection_test").set({
+      status: "OK",
+      app: "MAKGOLD Pasta POS",
+      branch: state.settings.branchName || "Samarkand",
+      salesCount: state.sales.length,
+      clientsCount: state.clients.length,
+      productsCount: state.products.length,
+      checkedAt: now
+    });
+    const check = await db.collection(FB_COLLECTION).doc("connection_test").get();
+    if (check.exists) {
+      fbConnected = true;
+      fbTestStatus = `✅ Запись и чтение работают!\nПуть: ${FB_COLLECTION}/connection_test\nВремя: ${now}`;
+      showToast("✅ Firebase: запись проверена!");
+    } else {
+      fbTestStatus = "⚠️ Запись отправлена, но документ не найден при чтении.";
+    }
+    updateChrome();
+    renderCurrentView();
+    return true;
+  } catch (err) {
+    fbConnected = false;
+    const code = err && err.code ? err.code : "";
+    let hint = "";
+    if (code === "permission-denied") {
+      hint = "\nПроверьте Firestore Database → Rules (разрешите read/write для тестов).";
+    }
+    fbTestStatus = `❌ Ошибка Firebase (${code || "error"}): ${err.message || err}${hint}`;
+    updateChrome();
+    renderCurrentView();
+    return false;
+  }
+}
+async function fbPush(silent = false) {
+  if (!db) {
+    if (!silent) showToast("Firebase недоступен — сохранено локально", "warn");
+    return false;
+  }
+  try {
+    await db.collection(FB_COLLECTION).doc(FB_DOC_ID).set({
+      data: state,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+    fbConnected = true;
+    state.pendingQueue = 0;
+    saveState(); updateChrome();
+    if (!silent) showToast(t("synced_toast"));
+    return true;
+  } catch (err) {
+    console.warn("Firestore push error:", err);
+    if (!silent) showToast(`Firebase: ${err.message || "ошибка записи"}`, "error");
+    return false;
+  }
+}
+
+async function fbPull(silent = false) {
+  if (!db) {
+    if (!silent) showToast("Firebase недоступен — локальный режим", "warn");
+    return false;
+  }
+  try {
+    const snap = await db.collection(FB_COLLECTION).doc(FB_DOC_ID).get();
+    fbConnected = true;
+    if (snap.exists && snap.data() && snap.data().data && Array.isArray(snap.data().data.products)) {
+      const keepLang = state.lang;
+      state = snap.data().data;
+      state.lang = keepLang;
+      saveState();
+      updateChrome();
+      renderCurrentView();
+      if (!silent) showToast(t("synced_toast"));
+    } else if (!silent) {
+      showToast(t("fb_empty"), "info");
+    }
+    return true;
+  } catch (err) {
+    console.warn("Firestore pull error:", err);
+    if (!silent) showToast(`Firebase: ${err.message || "ошибка чтения"}`, "error");
+    return false;
+  }
+}
+
+function getDebtorsSummary() {
+  const list = state.clients.filter(c => c.balanceUzs < 0 || c.balanceUsd < 0);
+  const totalUzs = list.reduce((s, c) => s + (c.balanceUzs < 0 ? Math.abs(c.balanceUzs) : 0), 0);
+  const totalUsd = list.reduce((s, c) => s + (c.balanceUsd < 0 ? Math.abs(c.balanceUsd) : 0), 0);
+  return { count: list.length, totalUzs, totalUsd, list };
+}
+function getTodaySalesSummary() {
+  const list = state.sales.filter(s => s.date === getTodayStr());
+  return { count: list.length, total: list.reduce((s, x) => s + (x.totalUzs || 0), 0), list };
+}
+
+function updateChrome() {
+  const d = getDebtorsSummary();
+  document.getElementById("nav-debtors-badge").textContent = d.count;
+  document.getElementById("pending-count").textContent = state.pendingQueue;
+  document.getElementById("sidebar-rate").textContent = `1$ = ${fmtNum(state.settings.usdRate)}`;
+  document.getElementById("sb-subtitle").textContent = t("brand_sub");
+  document.getElementById("header-sub").textContent = `MAKGOLD ${t("brand_sub")}`;
+  document.getElementById("sb-sync-status").textContent = fbConnected ? `☁️ Firebase: makgold-2` : t("fb_local");
+
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = t(el.getAttribute("data-i18n")));
+  document.querySelectorAll(".lang-btn").forEach(btn => {
+    const active = btn.getAttribute("data-lang") === state.lang;
+    btn.className = `lang-btn px-2 py-1 rounded-lg text-[11px] font-bold transition ${active ? "bg-mg-green text-mg-gold shadow-sm" : "text-gray-600 hover:bg-amber-100"}`;
+  });
+
+  const dot = document.getElementById("offline-dot");
+  const lbl = document.getElementById("offline-label");
+  dot.className = `w-2 h-2 rounded-full ${state.settings.offlineMode ? "bg-amber-500" : "bg-emerald-500"}`;
+  lbl.textContent = state.settings.offlineMode ? "Offline" : "Online";
+
+  document.querySelectorAll(".nav-item").forEach(btn => {
+    const v = btn.getAttribute("data-nav");
+    btn.classList.toggle("active-nav", v === currentView || (currentView === "client-detail" && v === "debtors"));
+  });
+}
+
+function navigate(view, opts = {}) {
+  if (opts.clientId) selectedClientId = opts.clientId;
+  currentView = view;
+  toggleDrawer(false);
+  updateChrome();
+  renderCurrentView();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function destroyCharts() {
+  if (salesChartInstance) { salesChartInstance.destroy(); salesChartInstance = null; }
+  if (topProductsChartInstance) { topProductsChartInstance.destroy(); topProductsChartInstance = null; }
+}
+
+function renderCurrentView() {
+  destroyCharts();
+  const titleMap = {
+    home: "Mobile POS", debtors: t("nav_debtors"), "client-detail": t("client_lbl"),
+    "new-sale": t("nav_new_sale"), sales: t("nav_sales"), products: t("nav_products"),
+    clients: t("nav_clients"), cashbook: t("nav_cashbook"), reports: t("nav_reports"), settings: t("nav_settings")
+  };
+  document.getElementById("header-title").textContent = titleMap[currentView] || "Mobile POS";
+  const el = document.getElementById("app-content");
+  if (currentView === "home") el.innerHTML = renderHome();
+  else if (currentView === "debtors") el.innerHTML = renderDebtors();
+  else if (currentView === "client-detail") el.innerHTML = renderClientDetail();
+  else if (currentView === "new-sale") el.innerHTML = renderNewSale();
+  else if (currentView === "sales") el.innerHTML = renderSales();
+  else if (currentView === "products") el.innerHTML = renderProducts();
+  else if (currentView === "clients") el.innerHTML = renderClients();
+  else if (currentView === "cashbook") el.innerHTML = renderCashbook();
+  else if (currentView === "reports") { el.innerHTML = renderReports(); initReportsCharts(); }
+  else if (currentView === "settings") el.innerHTML = renderSettings();
+  if (window.lucide) lucide.createIcons();
+  attachViewEvents();
+}
+
+// === VIEWS ===
+function renderHome() {
+  const debtors = getDebtorsSummary();
+  const today = getTodaySalesSummary();
+  const totalStock = state.products.reduce((s, p) => s + p.stockDn, 0);
+  return `
+    <div class="space-y-4">
+      <div class="hero-banner rounded-3xl overflow-hidden shadow-soft text-white">
+        <div class="italian-ribbon"></div>
+        <div class="p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+          <div>
+            <div class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur px-3 py-1 rounded-full text-xs font-medium text-mg-gold mb-2">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> ${esc(state.settings.branchName)}
+            </div>
+            <h2 class="font-brand text-3xl sm:text-4xl font-bold tracking-wider">MAKGOLD</h2>
+            <p class="text-mg-gold italic font-semibold text-base sm:text-lg -mt-0.5">— Pasta Mobile POS —</p>
+            <p class="text-xs text-emerald-100/90 mt-1.5">${t("hero_desc")}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            ${pastaIconSvg("penne", "w-16 h-16")}
+            ${pastaIconSvg("spiral", "w-14 h-14")}
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <button data-nav="debtors" class="w-full text-left bg-white rounded-2xl p-4 sm:p-5 shadow-card border border-amber-200/70 hover:border-red-300 transition flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><i data-lucide="users" class="w-7 h-7"></i></div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-semibold text-gray-600">${t("debtors_lbl")}: <span class="text-gray-900 font-bold">${debtors.count}</span></div>
+            <div class="text-xl font-extrabold ${debtors.totalUzs > 0 ? "text-red-600" : "text-gray-800"} mt-0.5">${fmtUzs(debtors.totalUzs)}</div>
+            <div class="text-sm font-bold ${debtors.totalUsd > 0 ? "text-red-500" : "text-gray-500"}">${fmtUsd(debtors.totalUsd)}</div>
+          </div>
+          <i data-lucide="chevron-right" class="w-5 h-5 text-gray-400"></i>
+        </button>
+
+        <button data-nav="sales" class="w-full text-left bg-white rounded-2xl p-4 sm:p-5 shadow-card border border-amber-200/70 hover:border-mg-green/50 transition flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-100 text-mg-green flex items-center justify-center shrink-0"><i data-lucide="receipt" class="w-7 h-7"></i></div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-semibold text-gray-600">${t("today_sales_lbl")}: <span class="text-gray-900 font-bold">${today.count}</span></div>
+            <div class="text-xl font-extrabold text-mg-green mt-0.5">${fmtUzs(today.total)}</div>
+            <div class="text-xs font-medium text-emerald-700 mt-0.5">${t("stock_total_lbl")}: ${fmtNum(totalStock)} ${t("pcs")}</div>
+          </div>
+          <i data-lucide="chevron-right" class="w-5 h-5 text-gray-400"></i>
+        </button>
+      </div>
+
+      <button data-nav="new-sale" class="w-full bg-mg-green hover:bg-mg-green-dark text-white font-bold py-4 px-6 rounded-2xl shadow-soft flex items-center justify-center gap-2.5 text-lg transition">
+        <span class="w-7 h-7 rounded-full bg-mg-gold text-mg-green flex items-center justify-center font-black">+</span>
+        <span>${t("add_sale_btn")}</span>
+      </button>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button data-nav="products" class="bg-white rounded-2xl p-4 shadow-card border border-amber-100 hover:border-mg-gold transition flex flex-col items-center gap-2 text-center">
+          <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center"><i data-lucide="package" class="w-5 h-5"></i></div>
+          <span class="text-sm font-semibold text-gray-800">${t("quick_products")}</span>
+          <span class="text-[11px] text-gray-500">${state.products.length}</span>
+        </button>
+        <button data-nav="clients" class="bg-white rounded-2xl p-4 shadow-card border border-amber-100 hover:border-mg-gold transition flex flex-col items-center gap-2 text-center">
+          <div class="w-11 h-11 rounded-xl bg-emerald-100 text-mg-green flex items-center justify-center"><i data-lucide="store" class="w-5 h-5"></i></div>
+          <span class="text-sm font-semibold text-gray-800">${t("quick_clients")}</span>
+          <span class="text-[11px] text-gray-500">${state.clients.length}</span>
+        </button>
+        <button data-nav="cashbook" class="bg-white rounded-2xl p-4 shadow-card border border-amber-100 hover:border-mg-gold transition flex flex-col items-center gap-2 text-center">
+          <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+          <span class="text-sm font-semibold text-gray-800">${t("quick_cashbook")}</span>
+          <span class="text-[11px] text-gray-500">${state.transactions.length}</span>
+        </button>
+        <button data-nav="reports" class="bg-white rounded-2xl p-4 shadow-card border border-amber-100 hover:border-mg-gold transition flex flex-col items-center gap-2 text-center">
+          <div class="w-11 h-11 rounded-xl bg-emerald-100 text-mg-green flex items-center justify-center"><i data-lucide="bar-chart-3" class="w-5 h-5"></i></div>
+          <span class="text-sm font-semibold text-gray-800">${t("quick_reports")}</span>
+          <span class="text-[11px] text-gray-500">Chart</span>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderDebtors() {
+  const summary = getDebtorsSummary();
+  const q = debtorFilter.search.trim().toLowerCase();
+  const filtered = summary.list.filter(c => {
+    const ok = c.name.toLowerCase().includes(q) || (c.territory || "").toLowerCase().includes(q);
+    if (!ok) return false;
+    if (debtorFilter.tab === "overdue") return calcOverdueDays(c.dueDate) > 0;
+    if (debtorFilter.tab === "usd") return c.balanceUsd < 0;
+    if (debtorFilter.tab === "uzs") return c.balanceUzs < 0;
+    return true;
+  });
+
+  return `
+    <div class="space-y-3.5">
+      <div class="relative">
+        <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input id="debtor-search" type="text" value="${esc(debtorFilter.search)}" placeholder="${t("search_debtors")}" class="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-amber-200 focus:outline-none focus:border-mg-green text-sm shadow-sm" />
+      </div>
+      <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        ${[["all", t("tab_all")], ["overdue", t("tab_overdue")], ["uzs", "UZS"], ["usd", "USD"]].map(([k, l]) => `
+          <button data-debtor-tab="${k}" class="px-3.5 py-1.5 rounded-full text-xs font-semibold shrink-0 border transition ${debtorFilter.tab === k ? "bg-mg-green text-white border-mg-green" : "bg-white text-gray-700 border-amber-200"}">${l}</button>
+        `).join("")}
+      </div>
+      <div class="space-y-2.5">
+        ${filtered.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-gray-500 text-sm shadow-card">${t("no_debtors")}</div>` : filtered.map(c => {
+          const ov = calcOverdueDays(c.dueDate);
+          return `
+            <button data-open-client="${c.id}" class="w-full text-left bg-white rounded-2xl p-4 shadow-card border border-amber-100 hover:border-mg-green/50 transition flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl ${ov > 0 ? "bg-red-100 text-red-600" : "bg-amber-100 text-amber-700"} flex items-center justify-center shrink-0"><i data-lucide="user-round" class="w-6 h-6"></i></div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2"><span class="font-bold text-gray-900 text-sm truncate">${esc(c.name)}</span>${ov > 0 ? `<span class="text-[10px] font-bold bg-red-100 text-red-700 px-1.5 py-0.5 rounded-full shrink-0">${ov} ${t("overdue_days")}</span>` : ""}</div>
+                <div class="text-xs text-gray-500 mt-0.5">${esc(c.territory)} • ${esc(c.phone)}</div>
+                <div class="mt-1 flex flex-wrap gap-x-3 text-sm font-bold">
+                  ${c.balanceUzs < 0 ? `<span class="text-red-600">${fmtUzs(c.balanceUzs)}</span>` : ""}
+                  ${c.balanceUsd < 0 ? `<span class="text-red-500">${fmtUsd(c.balanceUsd)}</span>` : ""}
+                </div>
+                ${c.dueDate ? `<div class="text-[11px] text-gray-500 mt-0.5">${t("due_lbl")}: <b>${c.dueDate}</b></div>` : ""}
+              </div>
+              <i data-lucide="chevron-right" class="w-5 h-5 text-gray-400"></i>
+            </button>`;
+        }).join("")}
+      </div>
+      <div class="bg-amber-100/90 border border-amber-300 rounded-2xl p-4 flex items-center justify-between shadow-card">
+        <span class="text-sm font-bold text-mg-green">${t("total_debt_lbl")}:</span>
+        <div class="text-right">
+          <div class="text-base font-extrabold text-red-600">${summary.totalUzs > 0 ? "-" : ""}${fmtUzs(summary.totalUzs)}</div>
+          <div class="text-xs font-bold text-red-500">${summary.totalUsd > 0 ? "-" : ""}${fmtUsd(summary.totalUsd)}</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderClientDetail() {
+  const c = state.clients.find(x => x.id === selectedClientId);
+  if (!c) return `<div class="p-6 text-center text-gray-500">${t("no_clients")}</div>`;
+  const ov = calcOverdueDays(c.dueDate);
+  const timeline = [
+    ...state.sales.filter(s => s.clientId === c.id).map(s => ({ date: s.date, title: `#${s.num}`, amount: -s.totalUzs, note: s.note || s.status })),
+    ...state.transactions.filter(tx => tx.clientId === c.id).map(tx => ({ date: tx.date, title: tx.category, amount: tx.amountUzs, note: tx.kassa }))
+  ].sort((a, b) => (a.date < b.date ? 1 : -1));
+
+  return `
+    <div class="space-y-4">
+      <button data-nav="clients" class="inline-flex items-center gap-1.5 text-sm font-semibold text-mg-green hover:underline"><i data-lucide="arrow-left" class="w-4 h-4"></i> ${t("back")}</button>
+      <div class="bg-white rounded-3xl p-5 shadow-card border border-amber-200/70 text-center">
+        <div class="w-16 h-16 rounded-full bg-mg-green text-mg-gold flex items-center justify-center mx-auto text-2xl font-bold">${esc(c.name.slice(0,1).toUpperCase())}</div>
+        <h2 class="text-lg font-extrabold text-gray-900 mt-2.5">${esc(c.name)}</h2>
+        <p class="text-xs text-gray-500">${esc(c.territory)} • ${esc(c.phone)}</p>
+        <div class="mt-4 p-4 rounded-2xl bg-[#fbf8ef] border border-amber-200">
+          <div class="text-xs font-semibold text-gray-500 uppercase">${t("balance_state")}</div>
+          <div class="text-2xl font-extrabold mt-1 ${c.balanceUzs < 0 ? "text-red-600" : c.balanceUzs > 0 ? "text-emerald-600" : "text-gray-800"}">${fmtUzs(c.balanceUzs)}</div>
+          ${c.balanceUsd !== 0 ? `<div class="text-base font-bold ${c.balanceUsd < 0 ? "text-red-500" : "text-emerald-600"}">${fmtUsd(c.balanceUsd)}</div>` : ""}
+          ${c.dueDate ? `<div class="text-xs mt-1.5 font-semibold ${ov > 0 ? "text-red-600" : "text-amber-800"}">${t("due_lbl")}: ${c.dueDate} ${ov > 0 ? `(${ov} ${t("overdue_days")})` : ""}</div>` : ""}
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-4">
+          <button id="client-new-sale-btn" data-client-id="${c.id}" class="bg-mg-green text-white font-bold py-3 rounded-2xl text-sm flex items-center justify-center gap-2"><i data-lucide="shopping-bag" class="w-4 h-4 text-mg-gold"></i> ${t("new_sale")}</button>
+          <button id="client-add-payment-btn" data-client-id="${c.id}" class="bg-mg-gold text-mg-green font-bold py-3 rounded-2xl text-sm flex items-center justify-center gap-2"><i data-lucide="credit-card" class="w-4 h-4"></i> ${t("add_income")}</button>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-card border border-amber-100">
+        <h3 class="text-sm font-bold text-mg-green mb-3">${t("balance_details")}</h3>
+        <div class="space-y-2">
+          ${timeline.length === 0 ? `<div class="text-xs text-gray-500 text-center py-4">${t("no_ops")}</div>` : timeline.map(i => `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#fbf8ef] border border-amber-100">
+              <div><div class="text-sm font-bold text-gray-800">${esc(i.title)}</div><div class="text-[11px] text-gray-500">${i.date} • ${esc(i.note)}</div></div>
+              <div class="text-sm font-extrabold ${i.amount < 0 ? "text-red-600" : "text-emerald-600"}">${i.amount > 0 ? "+" : ""}${fmtUzs(i.amount)}</div>
+            </div>`).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function computeCartTotals() {
+  const subtotal = cart.items.reduce((s, it) => {
+    const rate = it.currency === "USD" ? state.settings.usdRate : it.currency === "RUB" ? 135 : 1;
+    return s + Math.round(it.total * rate);
+  }, 0);
+  const v = Number(cart.discountValue) || 0;
+  let delta = 0;
+  if (cart.discountType === "-UZS") delta = -v;
+  else if (cart.discountType === "+UZS") delta = v;
+  else if (cart.discountType === "-%") delta = -Math.round((subtotal * v) / 100);
+  else if (cart.discountType === "+%") delta = Math.round((subtotal * v) / 100);
+  return { subtotal, delta, grandTotal: Math.max(0, subtotal + delta) };
+}
+
+function renderNewSale() {
+  const selectedClient = state.clients.find(c => c.id === cart.clientId);
+  const totals = computeCartTotals();
+  return `
+    <div class="space-y-4">
+      <div class="bg-white rounded-2xl p-3.5 shadow-card border border-amber-200/70 flex items-center justify-between gap-3">
+        <button id="pick-client-btn" class="flex items-center gap-3 min-w-0 flex-1 text-left">
+          <div class="w-11 h-11 rounded-xl ${selectedClient ? "bg-emerald-100 text-mg-green" : "bg-red-50 text-red-500"} flex items-center justify-center shrink-0"><i data-lucide="user-check" class="w-5 h-5"></i></div>
+          <div class="min-w-0">
+            <div class="text-[11px] text-gray-500 font-semibold">${t("client_lbl")}</div>
+            <div class="text-sm font-bold ${selectedClient ? "text-gray-900" : "text-red-600"} truncate">${selectedClient ? esc(selectedClient.name) : t("not_selected")}</div>
+          </div>
+        </button>
+        <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-right shrink-0">
+          <div class="text-[10px] text-amber-800 font-semibold">${t("warehouse_lbl")}</div>
+          <div class="text-xs font-bold text-mg-green">${esc(state.settings.branchName)}</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button id="scan-barcode-btn" class="bg-white hover:bg-amber-50 text-mg-green border-2 border-mg-green/20 font-bold py-3.5 px-4 rounded-2xl text-sm flex items-center justify-center gap-2"><i data-lucide="scan-barcode" class="w-5 h-5"></i> ${t("scan_btn")}</button>
+        <button id="open-product-picker-btn" class="bg-mg-green hover:bg-mg-green-dark text-white font-bold py-3.5 px-4 rounded-2xl text-sm flex items-center justify-center gap-2"><i data-lucide="plus" class="w-5 h-5 text-mg-gold"></i> ${t("pick_product_btn")}</button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-card border border-amber-200/70 space-y-2.5 min-h-[160px]">
+        <div class="flex items-center justify-between border-b border-amber-100 pb-2">
+          <h3 class="text-sm font-bold text-mg-green">${t("cart_lbl")} (${cart.items.length})</h3>
+          ${cart.items.length > 0 ? `<button id="clear-cart-btn" class="text-xs font-semibold text-red-500">${t("clear_lbl")}</button>` : ""}
+        </div>
+        ${cart.items.length === 0 ? `<div class="py-8 text-center text-gray-400 text-sm">${t("cart_empty")}</div>` : cart.items.map((it, idx) => `
+          <div class="flex items-center gap-3 p-2.5 rounded-xl bg-[#fbf8ef] border border-amber-100">
+            ${pastaIconSvg(it.kind || "penne", "w-12 h-12")}
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-bold text-gray-900 truncate">${esc(it.name)}</div>
+              <div class="text-xs text-gray-600">${it.qtyDn} ${it.unit}${it.qtyBl > 0 ? ` (${it.qtyBl} ${t("blk")})` : ""} × ${fmtNum(it.price)} ${it.currency}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-sm font-extrabold text-mg-green">${fmtNum(it.total)} ${it.currency}</div>
+              <button data-remove-cart="${idx}" class="text-[11px] font-semibold text-red-500">✕</button>
+            </div>
+          </div>`).join("")}
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-soft border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="text-2xl font-extrabold text-gray-900">${fmtUzs(totals.grandTotal)}</div>
+          <button id="open-discount-btn" class="text-xs font-bold text-mg-green hover:underline flex items-center gap-1 mt-0.5"><i data-lucide="percent" class="w-3.5 h-3.5"></i> ${t("discount_add")}${cart.discountValue > 0 ? `: ${cart.discountType} ${cart.discountValue}` : ""}</button>
+        </div>
+        <button id="open-checkout-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-7 rounded-2xl text-base flex items-center justify-center gap-2 ${cart.items.length === 0 ? "opacity-50" : ""}"><i data-lucide="check-circle-2" class="w-5 h-5"></i> ${t("checkout_btn")}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderSales() {
+  const q = salesFilter.search.trim().toLowerCase();
+  const filtered = state.sales.filter(s => {
+    const ok = s.clientName.toLowerCase().includes(q) || String(s.num).includes(q);
+    if (!ok) return false;
+    if (salesFilter.status === "debt") return s.debtUzs > 0;
+    if (salesFilter.status === "paid") return s.debtUzs === 0;
+    return true;
+  });
+  return `
+    <div class="space-y-3.5">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="sales-search" type="text" value="${esc(salesFilter.search)}" placeholder="# / ..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-amber-200 text-sm" />
+        </div>
+        <div class="flex gap-1.5">
+          ${[["all", t("tab_all")], ["paid", t("tab_paid")], ["debt", t("tab_debt")]].map(([k, l]) => `
+            <button data-sales-tab="${k}" class="px-3.5 py-2 rounded-xl text-xs font-bold border ${salesFilter.status === k ? "bg-mg-green text-white border-mg-green" : "bg-white text-gray-700 border-amber-200"}">${l}</button>
+          `).join("")}
+        </div>
+      </div>
+      <div class="space-y-2.5">
+        ${filtered.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-gray-500 text-sm shadow-card">${t("no_sales")}</div>` : filtered.map(s => `
+          <button data-view-sale="${s.id}" class="w-full text-left bg-white rounded-2xl p-4 shadow-card border border-amber-100 hover:border-mg-green/50 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2"><span class="text-xs font-bold text-mg-green bg-amber-100 px-2 py-0.5 rounded-full">#${s.num}</span><span class="text-sm font-bold text-gray-900 truncate">${esc(s.clientName)}</span></div>
+              <div class="text-xs text-gray-500 mt-1">${s.date} ${s.time} • ${esc(s.kassa)}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-sm font-extrabold text-gray-900">${fmtUzs(s.totalUzs)}</div>
+              ${s.debtUzs > 0 ? `<div class="text-xs font-bold text-red-500">${fmtUzs(s.debtUzs)}</div>` : ""}
+            </div>
+          </button>`).join("")}
+      </div>
+      <button data-nav="new-sale" class="w-full bg-mg-green text-white font-bold py-3.5 rounded-2xl shadow-soft flex items-center justify-center gap-2"><i data-lucide="plus" class="w-5 h-5 text-mg-gold"></i> ${t("add_sale_btn")}</button>
+    </div>
+  `;
+}
+
+function renderProducts() {
+  const q = productFilter.search.trim().toLowerCase();
+  const filtered = state.products.filter(p => {
+    if (!(p.name.toLowerCase().includes(q) || (p.sku || "").includes(q))) return false;
+    if (productFilter.inStockOnly && p.stockDn <= 0) return false;
+    if (productFilter.category !== "ALL" && p.category !== productFilter.category) return false;
+    return true;
+  });
+  return `
+    <div class="space-y-3.5">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="prod-search" type="text" value="${esc(productFilter.search)}" placeholder="..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-amber-200 text-sm" />
+        </div>
+        <button id="add-product-modal-btn" class="bg-mg-green text-white font-bold py-2.5 px-4 rounded-2xl text-sm flex items-center justify-center gap-1.5 shrink-0"><i data-lucide="plus" class="w-4 h-4 text-mg-gold"></i> ${t("add_product")}</button>
+      </div>
+      <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-amber-200 text-xs font-semibold cursor-pointer">
+        <input id="prod-instock-cb" type="checkbox" ${productFilter.inStockOnly ? "checked" : ""} class="accent-emerald-700" /> ${t("in_stock_cb")}
+      </label>
+      ${filtered.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-gray-500 text-sm shadow-card">${t("no_products")}</div>` : `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          ${filtered.map(p => `
+            <div class="bg-white rounded-2xl p-3.5 shadow-card border border-amber-100 flex items-center gap-3.5">
+              ${pastaIconSvg(p.kind || "penne", "w-14 h-14")}
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-bold text-gray-900 truncate">${esc(p.name)}</div>
+                <div class="text-[11px] text-gray-500">${esc(p.category)} • ${esc(p.sku)}</div>
+                <div class="text-xs font-bold text-amber-700 mt-1">${fmtUzs(p.priceUzs)} <span class="text-gray-400 font-normal">/ ${fmtUsd(p.priceUsd)}</span></div>
+                <div class="text-xs font-semibold text-mg-green mt-0.5">${fmtNum(p.stockDn)} ${p.unit} (${Math.floor(p.stockDn / (p.perBlock || 10))} ${t("blk")})</div>
+              </div>
+              <button data-restock-prod="${p.id}" class="p-2.5 rounded-xl bg-amber-100 hover:bg-mg-gold text-mg-green shrink-0" title="+5 bl"><i data-lucide="package-plus" class="w-5 h-5"></i></button>
+            </div>`).join("")}
+        </div>`}
+    </div>
+  `;
+}
+
+function renderClients() {
+  const q = clientFilter.search.trim().toLowerCase();
+  const filtered = state.clients.filter(c => c.name.toLowerCase().includes(q) || (c.phone || "").includes(q));
+  return `
+    <div class="space-y-3.5">
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="client-search" type="text" value="${esc(clientFilter.search)}" placeholder="..." class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white border border-amber-200 text-sm" />
+        </div>
+        <button id="add-client-modal-btn" class="bg-mg-green text-white font-bold py-2.5 px-4 rounded-2xl text-sm flex items-center justify-center gap-1.5 shrink-0"><i data-lucide="user-plus" class="w-4 h-4 text-mg-gold"></i> ${t("add_client")}</button>
+      </div>
+      ${filtered.length === 0 ? `<div class="bg-white rounded-2xl p-8 text-center text-gray-500 text-sm shadow-card">${t("no_clients")}</div>` : `
+        <div class="space-y-2.5">
+          ${filtered.map(c => `
+            <button data-open-client="${c.id}" class="w-full text-left bg-white rounded-2xl p-4 shadow-card border border-amber-100 hover:border-mg-green/50 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 rounded-full bg-emerald-100 text-mg-green font-bold flex items-center justify-center shrink-0">${esc(c.name.slice(0,1))}</div>
+                <div class="min-w-0"><div class="text-sm font-bold text-gray-900 truncate">${esc(c.name)}</div><div class="text-xs text-gray-500">${esc(c.territory)} • ${esc(c.phone)}</div></div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-sm font-extrabold ${c.balanceUzs < 0 ? "text-red-600" : c.balanceUzs > 0 ? "text-emerald-600" : "text-gray-600"}">${fmtUzs(c.balanceUzs)}</div>
+              </div>
+            </button>`).join("")}
+        </div>`}
+    </div>
+  `;
+}
+
+function renderCashbook() {
+  const totalIn = state.transactions.filter(x => x.type === "in").reduce((s, x) => s + x.amountUzs, 0);
+  const totalOut = state.transactions.filter(x => x.type === "out").reduce((s, x) => s + x.amountUzs, 0);
+  return `
+    <div class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-emerald-200"><div class="text-xs font-semibold text-gray-500">${t("total_in")}</div><div class="text-lg font-extrabold text-emerald-600 mt-0.5">+${fmtUzs(totalIn)}</div></div>
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-red-200"><div class="text-xs font-semibold text-gray-500">${t("total_out")}</div><div class="text-lg font-extrabold text-red-600 mt-0.5">-${fmtUzs(totalOut)}</div></div>
+        <div class="bg-mg-green text-white rounded-2xl p-4 shadow-card"><div class="text-xs font-semibold text-emerald-200">${t("cash_balance")}</div><div class="text-lg font-extrabold text-mg-gold mt-0.5">${fmtUzs(totalIn - totalOut)}</div></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="add-in-tx-btn" class="bg-emerald-600 text-white font-bold py-3 rounded-2xl text-sm">+ ${t("add_income")}</button>
+        <button id="add-out-tx-btn" class="bg-red-600 text-white font-bold py-3 rounded-2xl text-sm">- ${t("add_expense")}</button>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-card border border-amber-100 space-y-2.5">
+        <h3 class="text-sm font-bold text-mg-green">${t("cash_ops")}</h3>
+        ${state.transactions.length === 0 ? `<div class="text-xs text-gray-500 text-center py-6">${t("no_ops")}</div>` : state.transactions.map(tx => `
+          <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#fbf8ef] border border-amber-100">
+            <div><div class="text-sm font-bold text-gray-800">${esc(tx.category)}</div><div class="text-[11px] text-gray-500">${tx.date} • ${esc(tx.kassa)}</div></div>
+            <div class="text-sm font-extrabold ${tx.type === "in" ? "text-emerald-600" : "text-red-600"}">${tx.type === "in" ? "+" : "-"}${fmtUzs(tx.amountUzs)}</div>
+          </div>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderReports() {
+  const totalSales = state.sales.reduce((s, x) => s + x.totalUzs, 0);
+  const totalPaid = state.sales.reduce((s, x) => s + x.paidUzs, 0);
+  const totalDebt = state.sales.reduce((s, x) => s + x.debtUzs, 0);
+  return `
+    <div class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-amber-200"><div class="text-xs text-gray-500 font-semibold">${t("rep_total_sales")}</div><div class="text-lg font-extrabold text-mg-green mt-0.5">${fmtUzs(totalSales)}</div></div>
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-emerald-200"><div class="text-xs text-gray-500 font-semibold">${t("rep_paid")}</div><div class="text-lg font-extrabold text-emerald-600 mt-0.5">${fmtUzs(totalPaid)}</div></div>
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-red-200"><div class="text-xs text-gray-500 font-semibold">${t("rep_debt")}</div><div class="text-lg font-extrabold text-red-600 mt-0.5">${fmtUzs(totalDebt)}</div></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-amber-100"><h3 class="text-sm font-bold text-mg-green mb-3">${t("rep_daily_chart")}</h3><div class="relative h-64"><canvas id="salesChart"></canvas></div></div>
+        <div class="bg-white rounded-2xl p-4 shadow-card border border-amber-100"><h3 class="text-sm font-bold text-mg-green mb-3">${t("rep_top_chart")}</h3><div class="relative h-64"><canvas id="topProductsChart"></canvas></div></div>
+      </div>
+    </div>
+  `;
+}
+
+function initReportsCharts() {
+  if (typeof Chart === "undefined") return;
+  const byDate = {}; state.sales.forEach(s => { byDate[s.date] = (byDate[s.date] || 0) + s.totalUzs; });
+  const dLabels = Object.keys(byDate).sort();
+  const c1 = document.getElementById("salesChart");
+  if (c1) salesChartInstance = new Chart(c1, { type: "bar", data: { labels: dLabels.length ? dLabels : [getTodayStr()], datasets: [{ label: "UZS", data: dLabels.length ? dLabels.map(d => byDate[d]) : [0], backgroundColor: "#14532d", borderRadius: 8 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+  const byProd = {}; state.sales.forEach(s => s.items.forEach(it => { byProd[it.name] = (byProd[it.name] || 0) + it.qtyDn; }));
+  const pLabels = Object.keys(byProd);
+  const c2 = document.getElementById("topProductsChart");
+  if (c2) topProductsChartInstance = new Chart(c2, { type: "doughnut", data: { labels: pLabels.length ? pLabels : ["—"], datasets: [{ data: pLabels.length ? pLabels.map(k => byProd[k]) : [1], backgroundColor: pLabels.length ? ["#14532d", "#f4c430", "#16a34a", "#d97706", "#0f766e"] : ["#e5e7eb"] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } } } });
+}
+
+function renderSettings() {
+  return `
+    <div class="space-y-4 max-w-2xl">
+      <!-- Firebase Cloud Card (Pre-configured, no manual URL/key inputs) -->
+      <div class="bg-white rounded-2xl p-5 shadow-card border-2 border-emerald-200 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-mg-green flex items-center gap-2"><i data-lucide="flame" class="w-5 h-5 text-amber-500"></i> ${t("fb_title")}</h3>
+          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${fbConnected ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"}">${fbConnected ? t("fb_connected") : t("fb_local")}</span>
+        </div>
+        <p class="text-xs text-gray-600">${t("fb_desc")}</p>
+        <div class="flex items-center gap-2 text-xs font-mono bg-[#fbf8ef] border border-amber-200 rounded-xl px-3 py-2 text-gray-700">
+          <span>Project: <b>makgold-2</b></span>
+          <span class="text-gray-400">•</span>
+          <span>Doc: <b>${FB_COLLECTION}/${FB_DOC_ID}</b></span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <button id="fb-test-btn" class="bg-mg-green hover:bg-mg-green-dark text-mg-gold font-bold py-2.5 rounded-xl text-xs">Тест записи</button>
+          <button id="fb-push-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-xl text-xs">${t("fb_push")}</button>
+          <button id="fb-pull-btn" class="bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded-xl text-xs">${t("fb_pull")}</button>
+        </div>
+        ${fbTestStatus ? `<pre class="text-[11px] font-mono whitespace-pre-wrap p-3 rounded-xl border ${fbTestStatus.startsWith("✅") ? "bg-emerald-50 border-emerald-200 text-emerald-900" : fbTestStatus.startsWith("❌") ? "bg-red-50 border-red-200 text-red-800" : "bg-amber-50 border-amber-200 text-amber-900"}">${esc(fbTestStatus)}</pre>` : ""}
+      </div>
+
+      <!-- Branch Settings -->
+      <div class="bg-white rounded-2xl p-5 shadow-card border border-amber-200 space-y-3.5">
+        <h3 class="text-base font-bold text-mg-green">${t("settings_branch")}</h3>
+        <div><label class="text-xs font-semibold text-gray-600 block mb-1">${t("branch_name")}</label><input id="set-branch" type="text" value="${esc(state.settings.branchName)}" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-200 text-sm" /></div>
+        <div><label class="text-xs font-semibold text-gray-600 block mb-1">${t("usd_rate")}</label><input id="set-usd-rate" type="number" value="${state.settings.usdRate}" class="w-full px-3.5 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" /></div>
+        <button id="save-settings-btn" class="w-full bg-mg-green text-white font-bold py-3 rounded-xl text-sm">${t("save")}</button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 shadow-card border border-red-200 space-y-2.5">
+        <h3 class="text-sm font-bold text-red-700">${t("reset_title")}</h3>
+        <p class="text-xs text-gray-600">${t("reset_desc")}</p>
+        <button id="reset-demo-btn" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold py-2.5 px-4 rounded-xl text-sm">${t("reset_btn")}</button>
+      </div>
+    </div>
+  `;
+}
+
+// === MODALS ===
+function openClientPickerModal() {
+  openModal(`
+    <div class="p-4 bg-mg-green text-white flex items-center justify-between"><h3 class="font-bold text-base">${t("client_lbl")}</h3><button id="m-close" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-3 overflow-y-auto flex-1 space-y-2">
+      ${state.clients.length === 0 ? `<div class="p-4 text-center text-sm text-gray-500">${t("no_clients")}</div>` : state.clients.map(c => `
+        <button data-select-cart-client="${c.id}" class="w-full text-left p-3 rounded-xl border border-amber-100 bg-[#fbf8ef] flex items-center justify-between">
+          <div><div class="text-sm font-bold text-gray-900">${esc(c.name)}</div><div class="text-xs text-gray-500">${esc(c.territory)}</div></div>
+          <div class="text-xs font-bold ${c.balanceUzs < 0 ? "text-red-600" : "text-emerald-600"}">${fmtUzs(c.balanceUzs)}</div>
+        </button>`).join("")}
+    </div>
+    <div class="p-3 border-t border-amber-100"><button id="m-new-client" class="w-full bg-mg-gold text-mg-green font-bold py-2.5 rounded-xl text-sm">+ ${t("add_client")}</button></div>
+  `);
+  document.getElementById("m-close").onclick = closeModal;
+  document.getElementById("m-new-client").onclick = () => openAddClientModal(true);
+  document.querySelectorAll("[data-select-cart-client]").forEach(b => b.onclick = () => { cart.clientId = b.getAttribute("data-select-cart-client"); closeModal(); renderCurrentView(); });
+}
+
+function openProductPickerModal() {
+  openModal(`
+    <div class="p-4 bg-mg-green text-white flex items-center justify-between"><h3 class="font-bold text-base">${t("pick_product_btn")}</h3><button id="m-close" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-3 overflow-y-auto flex-1 space-y-2">
+      ${state.products.length === 0 ? `<div class="p-4 text-center text-sm text-gray-500">${t("no_products")}</div>` : state.products.map(p => `
+        <button data-pick-prod="${p.id}" class="w-full text-left p-2.5 rounded-xl border border-amber-100 bg-[#fbf8ef] flex items-center gap-3">
+          ${pastaIconSvg(p.kind || "penne", "w-12 h-12")}
+          <div class="min-w-0 flex-1"><div class="text-sm font-bold truncate">${esc(p.name)}</div><div class="text-xs text-mg-green font-semibold">${fmtUzs(p.priceUzs)} • ${fmtNum(p.stockDn)} ${p.unit}</div></div>
+          <span class="w-8 h-8 rounded-lg bg-mg-green text-mg-gold flex items-center justify-center font-bold">+</span>
+        </button>`).join("")}
+    </div>
+    <div class="p-3 border-t border-amber-100"><button id="m-new-prod" class="w-full bg-mg-gold text-mg-green font-bold py-2.5 rounded-xl text-sm">+ ${t("add_product")}</button></div>
+  `);
+  document.getElementById("m-close").onclick = closeModal;
+  document.getElementById("m-new-prod").onclick = openAddProductModal;
+  document.querySelectorAll("[data-pick-prod]").forEach(b => b.onclick = () => openAddItemQtyModal(b.getAttribute("data-pick-prod")));
+}
+
+function openAddItemQtyModal(pid) {
+  const p = state.products.find(x => x.id === pid);
+  if (!p) return;
+  openModal(`
+    <div class="p-4 bg-mg-green text-white flex items-center justify-between"><h3 class="font-bold text-base truncate pr-2">${esc(p.name)}</h3><button id="m-close" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-4 space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-xs font-semibold text-gray-600 block mb-1">${t("qty_label")} (${p.unit})</label><input id="q-dn" type="number" min="0" value="10" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" /></div>
+        <div><label class="text-xs font-semibold text-gray-600 block mb-1">${t("extra_blk")}</label><input id="q-bl" type="number" min="0" value="1" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" /></div>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div class="col-span-2"><label class="text-xs font-semibold text-gray-600 block mb-1">${t("price_1")}</label><input id="q-price" type="number" min="0" value="${p.priceUzs}" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" /></div>
+        <div><label class="text-xs font-semibold text-gray-600 block mb-1">${t("currency")}</label><select id="q-curr" class="w-full px-2 py-2.5 rounded-xl border border-amber-200 text-sm font-bold bg-white"><option value="UZS">UZS</option><option value="USD">USD</option><option value="RUB">RUB</option></select></div>
+      </div>
+      <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between"><span class="text-xs font-semibold">${t("rep_total_sales")}:</span><span id="q-total" class="text-base font-extrabold text-mg-green">${fmtNum(p.priceUzs * 10)} UZS</span></div>
+      <button id="q-add-btn" class="w-full bg-mg-green text-white font-bold py-3 rounded-xl text-sm">${t("add_to_cart")}</button>
+    </div>
+  `);
+  document.getElementById("m-close").onclick = closeModal;
+  const dn = document.getElementById("q-dn"), bl = document.getElementById("q-bl"), pr = document.getElementById("q-price"), cur = document.getElementById("q-curr"), tot = document.getElementById("q-total");
+  const calc = () => { tot.textContent = `${fmtNum((Number(dn.value)||0) * (Number(pr.value)||0))} ${cur.value}`; };
+  dn.oninput = () => { bl.value = ((Number(dn.value)||0) / (p.perBlock || 10)).toFixed(1).replace(/\.0$/, ""); calc(); };
+  bl.oninput = () => { dn.value = Math.round((Number(bl.value)||0) * (p.perBlock || 10)); calc(); };
+  pr.oninput = calc;
+  cur.onchange = () => { pr.value = cur.value === "USD" ? p.priceUsd : cur.value === "RUB" ? Math.round(p.priceUzs / 135) : p.priceUzs; calc(); };
+  document.getElementById("q-add-btn").onclick = () => {
+    const qtyDn = Number(dn.value) || 0, price = Number(pr.value) || 0;
+    if (qtyDn <= 0) return;
+    cart.items.push({ productId: p.id, name: p.name, qtyDn, qtyBl: Number(bl.value) || 0, price, currency: cur.value, total: qtyDn * price, kind: p.kind || "penne", perBlock: p.perBlock, unit: p.unit });
+    closeModal(); renderCurrentView();
+  };
+}
+
+function openDiscountModal() {
+  openModal(`
+    <div class="p-4 bg-mg-green text-white flex items-center justify-between"><h3 class="font-bold text-base">${t("discount_add")}</h3><button id="m-close" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-4 space-y-3">
+      <select id="d-type" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-semibold bg-white">
+        <option value="-UZS" ${cart.discountType==="-UZS"?"selected":""}>- UZS</option>
+        <option value="-%" ${cart.discountType==="-%"?"selected":""}>- %</option>
+        <option value="+UZS" ${cart.discountType==="+UZS"?"selected":""}>+ UZS</option>
+        <option value="+%" ${cart.discountType==="+%"?"selected":""}>+ %</option>
+      </select>
+      <input id="d-val" type="number" min="0" value="${cart.discountValue}" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" />
+      <button id="d-apply" class="w-full bg-mg-green text-white font-bold py-3 rounded-xl text-sm">${t("save")}</button>
+    </div>
+  `);
+  document.getElementById("m-close").onclick = closeModal;
+  document.getElementById("d-apply").onclick = () => { cart.discountType = document.getElementById("d-type").value; cart.discountValue = Number(document.getElementById("d-val").value) || 0; closeModal(); renderCurrentView(); };
+}
+
+function openCheckoutModal() {
+  if (cart.items.length === 0) return;
+  if (!cart.clientId) { openClientPickerModal(); return; }
+  const totals = computeCartTotals();
+  openModal(`
+    <div class="p-4 bg-mg-green text-white flex items-center justify-between"><h3 class="font-bold text-base">${t("checkout_btn")}</h3><button id="m-close" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-4 space-y-3">
+      <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex justify-between items-center"><span class="text-sm font-semibold">${t("rep_total_sales")}:</span><span class="text-xl font-extrabold text-mg-green">${fmtUzs(totals.grandTotal)}</span></div>
+      <div><label class="text-xs font-semibold text-gray-600 block mb-1">${t("kassa")}</label><select id="co-kassa" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold bg-white"><option>SO'M Naqd</option><option>Click / Payme</option><option>USD Kassa</option><option>O'tkazma</option></select></div>
+      <div><label class="text-xs font-semibold text-gray-600 block mb-1">${t("paid_amount")}</label><input id="co-paid" type="number" min="0" value="${totals.grandTotal}" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" /></div>
+      <label class="flex items-center gap-2 text-sm font-semibold cursor-pointer"><input id="co-debt-only" type="checkbox" class="accent-emerald-700 w-4 h-4" /> ${t("no_debt_only")}</label>
+      <input id="co-note" type="text" placeholder="${t("note_ph")}" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm" />
+      <div class="p-3 rounded-xl bg-[#fbf8ef] border border-amber-200 text-sm flex justify-between"><span>${t("remaining_debt")}:</span><span id="co-remain" class="font-extrabold text-red-600">0 UZS</span></div>
+      <button id="co-confirm-btn" class="w-full bg-emerald-600 text-white font-bold py-3.5 rounded-xl text-base">${t("confirm")}</button>
+    </div>
+  `);
+  document.getElementById("m-close").onclick = closeModal;
+  const paidEl = document.getElementById("co-paid"), debtEl = document.getElementById("co-debt-only"), remEl = document.getElementById("co-remain");
+  const upd = () => { const p = debtEl.checked ? 0 : Math.min(totals.grandTotal, Math.max(0, Number(paidEl.value)||0)); remEl.textContent = fmtUzs(Math.max(0, totals.grandTotal - p)); };
+  paidEl.oninput = upd;
+  debtEl.onchange = () => { paidEl.disabled = debtEl.checked; paidEl.value = debtEl.checked ? 0 : totals.grandTotal; upd(); };
+  document.getElementById("co-confirm-btn").onclick = () => {
+    const client = state.clients.find(c => c.id === cart.clientId);
+    const paidUzs = debtEl.checked ? 0 : Math.min(totals.grandTotal, Math.max(0, Number(paidEl.value)||0));
+    const debtUzs = Math.max(0, totals.grandTotal - paidUzs);
+    const kassa = document.getElementById("co-kassa").value;
+    const note = document.getElementById("co-note").value.trim();
+    cart.items.forEach(it => { const prod = state.products.find(p => p.id === it.productId); if (prod) prod.stockDn = Math.max(0, prod.stockDn - it.qtyDn); });
+    if (debtUzs > 0) { client.balanceUzs -= debtUzs; if (!client.dueDate) { const d = new Date(); d.setDate(d.getDate() + 10); client.dueDate = d.toISOString().slice(0, 10); } }
+    const sale = {
+      id: "s" + Date.now(), num: state.nextSaleNum++, date: getTodayStr(), time: new Date().toTimeString().slice(0, 5),
+      clientId: client.id, clientName: client.name, items: JSON.parse(JSON.stringify(cart.items)),
+      totalUzs: totals.grandTotal, paidUzs, debtUzs, kassa, note, status: debtUzs > 0 ? t("tab_debt") : t("tab_paid")
+    };
+    state.sales.unshift(sale);
+    if (paidUzs > 0) state.transactions.unshift({ id: "t" + Date.now(), type: "in", category: t("nav_sales"), clientId: client.id, amountUzs: paidUzs, kassa, date: getTodayStr() });
+    if (state.settings.offlineMode) state.pendingQueue += 1;
+    saveState();
+    if (fbConnected && !state.settings.offlineMode) fbPush(true);
+    cart = { clientId: null, items: [], discountValue: 0, discountType: "-UZS" };
+    updateChrome(); openReceiptModal(sale);
+  };
+}
+
+function openReceiptModal(sale) {
+  const txt = [
+    `MAKGOLD Pasta — ${state.settings.branchName}`,
+    `#${sale.num} | ${sale.date} ${sale.time}`,
+    `${t("client_lbl")}: ${sale.clientName}`,
+    "--------------------",
+    ...sale.items.map(i => `${i.name}: ${i.qtyDn} x ${fmtNum(i.price)} = ${fmtNum(i.total)} ${i.currency}`),
+    "--------------------",
+    `${t("rep_total_sales")}: ${fmtUzs(sale.totalUzs)}`,
+    `${t("rep_paid")}: ${fmtUzs(sale.paidUzs)} (${sale.kassa})`,
+    sale.debtUzs > 0 ? `${t("remaining_debt")}: ${fmtUzs(sale.debtUzs)}` : t("paid_full")
+  ].join("\n");
+  openModal(`
+    <div class="p-5 text-center space-y-3">
+      <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto"><i data-lucide="check" class="w-8 h-8"></i></div>
+      <h3 class="text-lg font-extrabold text-gray-900">${t("sale_saved")}</h3>
+      <pre class="text-left bg-[#fbf8ef] border border-amber-200 rounded-2xl p-3.5 text-xs font-mono whitespace-pre-wrap">${esc(txt)}</pre>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="r-share" class="bg-emerald-600 text-white font-bold py-2.5 rounded-xl text-sm">${t("copy")}</button>
+        <button id="r-print" class="bg-mg-green text-white font-bold py-2.5 rounded-xl text-sm">${t("print")}</button>
+      </div>
+      <button id="r-close" class="w-full bg-gray-100 text-gray-800 font-bold py-2.5 rounded-xl text-sm">${t("close")}</button>
+    </div>
+  `);
+  document.getElementById("r-share").onclick = () => { try { navigator.clipboard.writeText(txt); } catch (e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); } showToast(t("saved_toast")); };
+  document.getElementById("r-print").onclick = () => { document.getElementById("print-area").innerHTML = `<pre style="white-space:pre-wrap;font-family:monospace;">${esc(txt)}</pre>`; window.print(); };
+  document.getElementById("r-close").onclick = () => { closeModal(); navigate("sales"); };
+}
+
+function openAddClientModal(assignToCart = false) {
+  openModal(`
+    <div class="p-4 bg-mg-green text-white flex items-center justify-between"><h3 class="font-bold text-base">${t("add_client")}</h3><button id="m-close" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-4 space-y-3">
+      <input id="nc-name" type="text" placeholder="${t("client_lbl")}" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm" />
+      <input id="nc-phone" type="text" placeholder="+998 90 ..." class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm" />
+      <input id="nc-terr" type="text" value="${esc(state.settings.branchName)}" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm" />
+      <button id="nc-save" class="w-full bg-mg-green text-white font-bold py-3 rounded-xl text-sm">${t("save")}</button>
+    </div>
+  `);
+  document.getElementById("m-close").onclick = closeModal;
+  document.getElementById("nc-save").onclick = () => {
+    const name = document.getElementById("nc-name").value.trim(); if (!name) return;
+    const c = { id: "c" + Date.now(), name, phone: document.getElementById("nc-phone").value.trim(), territory: document.getElementById("nc-terr").value.trim(), balanceUzs: 0, balanceUsd: 0, dueDate: "" };
+    state.clients.unshift(c); if (assignToCart) cart.clientId = c.id;
+    saveState(); if (fbConnected && !state.settings.offlineMode) fbPush(true);
+    updateChrome(); closeModal(); showToast(t("saved_toast")); renderCurrentView();
+  };
+}
+
+function openAddProductModal() {
+  let chosenKind = "penne";
+  openModal(`
+    <div class="p-4 bg-mg-green text-white flex items-center justify-between"><h3 class="font-bold text-base">${t("add_product")}</h3><button id="m-close" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-4 space-y-3">
+      <input id="np-name" type="text" placeholder="MAKGOLD Pero 1 kg" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm" />
+      <div class="grid grid-cols-3 gap-2">
+        <input id="np-price" type="number" placeholder="12500" class="px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" />
+        <input id="np-stock" type="number" placeholder="100" value="100" class="px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" />
+        <input id="np-blk" type="number" placeholder="10/bl" value="10" class="px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" />
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-kind-pick="penne" class="kind-p border-2 border-mg-green rounded-xl p-2 bg-emerald-50 flex flex-col items-center gap-1">${pastaIconSvg("penne", "w-10 h-10")}<span class="text-[11px] font-bold">${t("kind_penne")}</span></button>
+        <button type="button" data-kind-pick="spiral" class="kind-p border-2 border-transparent rounded-xl p-2 bg-amber-50 flex flex-col items-center gap-1">${pastaIconSvg("spiral", "w-10 h-10")}<span class="text-[11px] font-bold">${t("kind_spiral")}</span></button>
+        <button type="button" data-kind-pick="spag" class="kind-p border-2 border-transparent rounded-xl p-2 bg-amber-50 flex flex-col items-center gap-1">${pastaIconSvg("spag", "w-10 h-10")}<span class="text-[11px] font-bold">${t("kind_spag")}</span></button>
+      </div>
+      <button id="np-save" class="w-full bg-mg-green text-white font-bold py-3 rounded-xl text-sm">${t("save")}</button>
+    </div>
+  `);
+  document.getElementById("m-close").onclick = closeModal;
+  document.querySelectorAll("[data-kind-pick]").forEach(b => b.onclick = () => {
+    chosenKind = b.getAttribute("data-kind-pick");
+    document.querySelectorAll(".kind-p").forEach(x => x.className = "kind-p border-2 border-transparent rounded-xl p-2 bg-amber-50 flex flex-col items-center gap-1");
+    b.className = "kind-p border-2 border-mg-green rounded-xl p-2 bg-emerald-50 flex flex-col items-center gap-1";
+  });
+  document.getElementById("np-save").onclick = () => {
+    const name = document.getElementById("np-name").value.trim(); if (!name) return;
+    const priceUzs = Number(document.getElementById("np-price").value) || 0;
+    state.products.unshift({
+      id: "p" + Date.now(), name, sku: String(Date.now()).slice(-6), category: "Pasta",
+      priceUzs, priceUsd: Number((priceUzs / (state.settings.usdRate || 12850)).toFixed(2)),
+      stockDn: Number(document.getElementById("np-stock").value) || 0,
+      perBlock: Math.max(1, Number(document.getElementById("np-blk").value) || 10),
+      unit: t("pcs"), kind: chosenKind
+    });
+    saveState(); if (fbConnected && !state.settings.offlineMode) fbPush(true);
+    closeModal(); showToast(t("saved_toast")); renderCurrentView();
+  };
+}
+
+function openTransactionModal(type = "in", clientId = null) {
+  openModal(`
+    <div class="p-4 ${type === "in" ? "bg-emerald-700" : "bg-red-700"} text-white flex items-center justify-between"><h3 class="font-bold text-base">${type === "in" ? t("add_income") : t("add_expense")}</h3><button id="m-close" class="p-1"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+    <div class="p-4 space-y-3">
+      <input id="tx-cat" type="text" value="${type === "in" ? t("add_income") : t("add_expense")}" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm" />
+      <input id="tx-amt" type="number" placeholder="UZS" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm font-bold" />
+      <select id="tx-kassa" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 text-sm bg-white"><option>SO'M Naqd</option><option>Click / Payme</option><option>O'tkazma</option></select>
+      <button id="tx-save" class="w-full ${type === "in" ? "bg-emerald-600" : "bg-red-600"} text-white font-bold py-3 rounded-xl text-sm">${t("save")}</button>
+    </div>
+  `);
+  document.getElementById("m-close").onclick = closeModal;
+  document.getElementById("tx-save").onclick = () => {
+    const amt = Number(document.getElementById("tx-amt").value) || 0; if (amt <= 0) return;
+    state.transactions.unshift({ id: "t" + Date.now(), type, category: document.getElementById("tx-cat").value.trim(), clientId, amountUzs: amt, kassa: document.getElementById("tx-kassa").value, date: getTodayStr() });
+    if (type === "in" && clientId) { const c = state.clients.find(x => x.id === clientId); if (c) c.balanceUzs += amt; }
+    saveState(); if (fbConnected && !state.settings.offlineMode) fbPush(true);
+    updateChrome(); closeModal(); showToast(t("saved_toast")); renderCurrentView();
+  };
+}
+
+// === EVENT BINDING ===
+function attachViewEvents() {
+  document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => navigate(b.getAttribute("data-nav")));
+  document.querySelectorAll("[data-open-client]").forEach(b => b.onclick = () => navigate("client-detail", { clientId: b.getAttribute("data-open-client") }));
+
+  const ds = document.getElementById("debtor-search"); if (ds) ds.oninput = e => { debtorFilter.search = e.target.value; renderCurrentView(); };
+  document.querySelectorAll("[data-debtor-tab]").forEach(b => b.onclick = () => { debtorFilter.tab = b.getAttribute("data-debtor-tab"); renderCurrentView(); });
+
+  const cns = document.getElementById("client-new-sale-btn"); if (cns) cns.onclick = () => { cart.clientId = cns.getAttribute("data-client-id"); navigate("new-sale"); };
+  const cap = document.getElementById("client-add-payment-btn"); if (cap) cap.onclick = () => openTransactionModal("in", cap.getAttribute("data-client-id"));
+
+  const pcb = document.getElementById("pick-client-btn"); if (pcb) pcb.onclick = openClientPickerModal;
+  const opp = document.getElementById("open-product-picker-btn"); if (opp) opp.onclick = openProductPickerModal;
+  const sb = document.getElementById("scan-barcode-btn"); if (sb) sb.onclick = () => { if (state.products.length) openAddItemQtyModal(state.products[0].id); else openAddProductModal(); };
+  const ccb = document.getElementById("clear-cart-btn"); if (ccb) ccb.onclick = () => { cart.items = []; renderCurrentView(); };
+  document.querySelectorAll("[data-remove-cart]").forEach(b => b.onclick = () => { cart.items.splice(Number(b.getAttribute("data-remove-cart")), 1); renderCurrentView(); });
+  const odb = document.getElementById("open-discount-btn"); if (odb) odb.onclick = openDiscountModal;
+  const ocb = document.getElementById("open-checkout-btn"); if (ocb) ocb.onclick = openCheckoutModal;
+
+  const ss = document.getElementById("sales-search"); if (ss) ss.oninput = e => { salesFilter.search = e.target.value; renderCurrentView(); };
+  document.querySelectorAll("[data-sales-tab]").forEach(b => b.onclick = () => { salesFilter.status = b.getAttribute("data-sales-tab"); renderCurrentView(); });
+  document.querySelectorAll("[data-view-sale]").forEach(b => b.onclick = () => { const s = state.sales.find(x => x.id === b.getAttribute("data-view-sale")); if (s) openReceiptModal(s); });
+
+  const ps = document.getElementById("prod-search"); if (ps) ps.oninput = e => { productFilter.search = e.target.value; renderCurrentView(); };
+  const pis = document.getElementById("prod-instock-cb"); if (pis) pis.onchange = e => { productFilter.inStockOnly = e.target.checked; renderCurrentView(); };
+  const apm = document.getElementById("add-product-modal-btn"); if (apm) apm.onclick = openAddProductModal;
+  document.querySelectorAll("[data-restock-prod]").forEach(b => b.onclick = () => { const p = state.products.find(x => x.id === b.getAttribute("data-restock-prod")); if (p) { p.stockDn += (p.perBlock || 10) * 5; saveState(); if (fbConnected && !state.settings.offlineMode) fbPush(true); renderCurrentView(); showToast(t("saved_toast")); } });
+
+  const cs = document.getElementById("client-search"); if (cs) cs.oninput = e => { clientFilter.search = e.target.value; renderCurrentView(); };
+  const acm = document.getElementById("add-client-modal-btn"); if (acm) acm.onclick = () => openAddClientModal(false);
+
+  const aib = document.getElementById("add-in-tx-btn"); if (aib) aib.onclick = () => openTransactionModal("in", null);
+  const aob = document.getElementById("add-out-tx-btn"); if (aob) aob.onclick = () => openTransactionModal("out", null);
+
+  // Firebase Settings
+  const fbt = document.getElementById("fb-test-btn"); if (fbt) fbt.onclick = () => fbTestSave();
+  const fbp = document.getElementById("fb-push-btn"); if (fbp) fbp.onclick = () => fbPush(false);
+  const fbpl = document.getElementById("fb-pull-btn"); if (fbpl) fbpl.onclick = () => fbPull(false);
+
+  const ssb = document.getElementById("save-settings-btn");
+  if (ssb) ssb.onclick = () => { state.settings.branchName = document.getElementById("set-branch").value.trim() || "Самарканд"; state.settings.usdRate = Number(document.getElementById("set-usd-rate").value) || 12850; saveState(); if (fbConnected) fbPush(true); updateChrome(); showToast(t("saved_toast")); };
+
+  const rdb = document.getElementById("reset-demo-btn");
+  if (rdb) rdb.onclick = () => {
+    openModal(`<div class="p-5 text-center space-y-4"><h3 class="text-base font-bold">${t("reset_title")}</h3><div class="grid grid-cols-2 gap-2.5"><button id="rst-no" class="bg-gray-100 font-bold py-2.5 rounded-xl text-sm">${t("cancel")}</button><button id="rst-yes" class="bg-red-600 text-white font-bold py-2.5 rounded-xl text-sm">${t("reset_btn")}</button></div></div>`);
+    document.getElementById("rst-no").onclick = closeModal;
+    document.getElementById("rst-yes").onclick = () => { const l = state.lang; state = getEmptyState(); state.lang = l; saveState(); closeModal(); updateChrome(); navigate("home"); };
+  };
+}
+
+// === GLOBAL CHROME ===
+document.getElementById("open-drawer-btn").onclick = () => toggleDrawer(true);
+document.getElementById("close-drawer-btn").onclick = () => toggleDrawer(false);
+document.getElementById("drawer-overlay").onclick = () => toggleDrawer(false);
+document.getElementById("modal-backdrop").onclick = closeModal;
+document.getElementById("quick-add-sale-bar").onclick = () => navigate("new-sale");
+
+document.querySelectorAll(".lang-btn").forEach(btn => btn.onclick = () => { state.lang = btn.getAttribute("data-lang"); saveState(); updateChrome(); renderCurrentView(); });
+document.getElementById("offline-toggle-btn").onclick = () => { state.settings.offlineMode = !state.settings.offlineMode; saveState(); updateChrome(); showToast(state.settings.offlineMode ? t("offline_on") : t("online_on")); };
+document.getElementById("pending-queue-btn").onclick = () => showToast(`${state.pendingQueue} ${t("pending_lbl")}`, "info");
+document.getElementById("sync-btn").onclick = async () => {
+  const icon = document.getElementById("sync-icon"); if (icon) icon.classList.add("animate-spin");
+  await fbPush(false);
+  if (icon) icon.classList.remove("animate-spin");
+};
+
+// === INIT ===
+initFirebase();
+updateChrome();
+renderCurrentView();
+if (fbConnected && !state.settings.offlineMode) fbPull(true);
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
